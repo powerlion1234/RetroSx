@@ -1,0 +1,13 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+.DS_Store
+*.apk
+*.aab
+ppsspp/
+app/src/main/java/org/
+app/src/main/proto/
+app/src/main/res/
+app/src/main/assets/
