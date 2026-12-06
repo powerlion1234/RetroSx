@@ -38,6 +38,11 @@ patch(cfg, "int scale = longestDisplaySide >= 1000 ? 2 : 1;",
 patch(cfg, 'ConfigSetting("ThemeName", SETTING(g_Config, sThemeName), "Default"',
       'ConfigSetting("ThemeName", SETTING(g_Config, sThemeName), "RetroSx"')
 
+# 5) "Zurück zum Menü" / Spielende: RetroSx schließen die Engine-Ansicht und zeigen die eigene Bibliothek
+emu = pp / "UI/EmuScreen.cpp"
+old = "screenManager()->switchScreen(new MainScreen());"
+patch(emu, old, old + " System_ExitApp();", marker=old + " System_ExitApp();")
+
 # 4) Theme-Datei in die Assets
 dst = main / "assets/themes"
 dst.mkdir(parents=True, exist_ok=True)
