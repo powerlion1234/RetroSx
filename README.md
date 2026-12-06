@@ -4,7 +4,7 @@ Android-Emulator-Hub für PSP und PS2 mit dunklem Neon-Design.
 
 ## Projektstatus
 
-Version 0.5: **PSP läuft direkt in RetroSx** (PPSSPP v1.20.4 als Engine eingebaut, GPL-2.0-or-later).
+Version 0.6: **PSP läuft direkt in RetroSx** (PPSSPP v1.20.4 als Engine eingebaut, GPL-2.0-or-later).
 
 Enthalten:
 - Bibliothek (Import, Ordner einlesen, Suche, Filter, Favoriten, Zuletzt gespielt), Statistik, Einstellungen

@@ -11,3 +11,4 @@ app/src/main/java/org/
 app/src/main/proto/
 app/src/main/res/
 app/src/main/assets/
+!app/src/retrosx_res/

@@ -27,8 +27,8 @@ android {
         applicationId = "dev.retrosx.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.7.0"
     }
 
     flavorDimensions += "variant"
@@ -63,6 +63,10 @@ android {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("retrosx")
         }
+    }
+
+    sourceSets {
+        getByName("main") { res.srcDir("src/retrosx_res") }
     }
 
     packaging { jniLibs.useLegacyPackaging = true }

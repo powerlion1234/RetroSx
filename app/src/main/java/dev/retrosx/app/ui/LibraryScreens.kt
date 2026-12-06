@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -124,6 +126,16 @@ fun GameCard(game: GameEntry, accent: Color, onOpen: () -> Unit, onFav: () -> Un
     Box(
         Modifier.fillMaxWidth().aspectRatio(0.78f).clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(c1, c2)))
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                for (i in 0..2) {
+                    val y = h * (0.28f + i * 0.14f)
+                    drawLine(accent.copy(alpha = 0.16f - i * 0.04f), Offset(-10f, y + w * 0.35f),
+                        Offset(w + 10f, y - w * 0.35f), strokeWidth = 5f - i)
+                }
+                drawCircle(Color.White.copy(alpha = 0.05f), radius = w * 0.55f, center = Offset(w * 0.8f, h * 0.2f))
+            }
             .clickable(onClick = onOpen)
     ) {
         Text(initials, color = Color.White.copy(alpha = 0.22f), fontSize = 54.sp, fontWeight = FontWeight.Black,

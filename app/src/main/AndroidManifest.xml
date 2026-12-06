@@ -20,6 +20,8 @@
     <application
         android:allowBackup="true"
         android:label="RetroSx"
+        android:icon="@mipmap/ic_retrosx"
+        android:roundIcon="@mipmap/ic_retrosx"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:appCategory="game"
         android:isGame="true"

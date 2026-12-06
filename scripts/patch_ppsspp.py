@@ -43,6 +43,37 @@ emu = pp / "UI/EmuScreen.cpp"
 old = "screenManager()->switchScreen(new MainScreen());"
 patch(emu, old, old + " System_ExitApp();", marker=old + " System_ExitApp();")
 
+# 6) Befehlskanal Java -> Engine (zuverlässiger als simulierte Tasten)
+emu = pp / "UI/EmuScreen.cpp"
+patch(emu, "void EmuScreen::update() {\n\tusing namespace UI;\n\n\t// This is where views are recreated.\n\tUIScreen::update();\n",
+ "#include <atomic>\nstd::atomic<int> g_retrosxCommand{0};\n\n"
+ "void EmuScreen::update() {\n\tusing namespace UI;\n\n\t// This is where views are recreated.\n\tUIScreen::update();\n\n"
+ "\t{ // RetroSx: Befehle aus der Sidebar\n"
+ "\t\tint retroCmd = g_retrosxCommand.exchange(0);\n"
+ "\t\tif (retroCmd == 1) ProcessVKey(VIRTKEY_PAUSE);\n"
+ "\t\telse if (retroCmd == 2) ProcessVKey(VIRTKEY_SAVE_STATE);\n"
+ "\t\telse if (retroCmd == 3) ProcessVKey(VIRTKEY_LOAD_STATE);\n"
+ "\t\telse if (retroCmd == 4) ProcessVKey(VIRTKEY_SCREENSHOT);\n"
+ "\t\telse if (retroCmd == 5) ProcessVKey(VIRTKEY_SPEED_TOGGLE);\n"
+ "\t\telse if (retroCmd == 6) sendMessage(UIMessage::SHOW_SETTINGS, \"\");\n"
+ "\t\telse if (retroCmd == 7) sendMessage(UIMessage::SHOW_DISPLAY_LAYOUT_EDITOR, \"\");\n"
+ "\t}\n",
+ marker="g_retrosxCommand.exchange(0)")
+
+jni = pp / "android/jni/app-android.cpp"
+patch(jni, 'extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_sendMessageFromJava(',
+ 'extern std::atomic<int> g_retrosxCommand;\n\nextern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_sendMessageFromJava(',
+ marker="extern std::atomic<int> g_retrosxCommand;")
+patch(jni, '\t} else {\n\t\tERROR_LOG(Log::System, "Got unexpected message from Java, ignoring: %s / %s", msg.c_str(), prm.c_str());',
+ '\t} else if (msg == "retrosx_cmd") {\n\t\tg_retrosxCommand = (int)parseLong(prm);\n'
+ '\t} else {\n\t\tERROR_LOG(Log::System, "Got unexpected message from Java, ignoring: %s / %s", msg.c_str(), prm.c_str());',
+ marker='msg == "retrosx_cmd"')
+
+# 7) Touch-Tasten im RetroSx-Türkis (ABGR: 0xD0F235 = #35F2D0)
+gp = pp / "UI/GamepadEmu.cpp"
+patch(gp, "return g_Config.iTouchButtonStyle != 0 ? 0xFFFFFF : 0xc0b080;",
+ "return g_Config.iTouchButtonStyle != 0 ? 0xD0F235 : 0xc0b080;")
+
 # 4) Theme-Datei in die Assets
 dst = main / "assets/themes"
 dst.mkdir(parents=True, exist_ok=True)
