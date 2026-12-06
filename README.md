@@ -4,40 +4,32 @@ Android-Emulator-Hub für PSP und PS2 mit dunklem Neon-Design.
 
 ## Projektstatus
 
-Dies ist ein **frühes App-Grundgerüst**, keine fertige Emulator-App.
+Version 0.3: **PSP läuft direkt in RetroSx** (PPSSPP v1.20.4 als Engine eingebaut, GPL-2.0-or-later).
 
 Enthalten:
-- Kotlin + Jetpack Compose Android-App
-- erste RetroSx-Bibliotheksoberfläche
-- getrennte PSP- und PS2-Modulverträge
-- vorbereitete Sidebar-Aktionsliste
-- GitHub Actions für Debug-Builds und tagbasierte Release-Builds
-
-Noch nicht enthalten:
-- PPSSPP-Engine und native Android-Frontend-Integration
-- PS2-Engine
-- echter Spieleimport und persistente Bibliotheksdatenbank
-- BIOS-/Dateiprüfung, Savestates, Patches und Overlay-Steuerung
+- Bibliothek (Import, Ordner einlesen, Suche, Filter, Favoriten, Zuletzt gespielt), Statistik, Einstellungen
+- PSP-Spiele starten in der integrierten PPSSPP-Engine (eigene PPSSPP-Oberfläche mit Touch-Steuerung, Einstellungen, Savestates)
+- PS2: noch ohne Engine, startet experimentell in einer installierten PS2-Emulator-App
+- Layout-Demo der RetroSx-Sidebar (noch nicht mit der PPSSPP-Ansicht verbunden)
 
 ## Bauen
 
-Voraussetzungen: JDK 17, Android SDK Platform 35, Android build-tools passend zum SDK und Gradle 8.9.
+Die PPSSPP-Quellen liegen nicht im Repo. Der Build lädt sie (`scripts/prepare_ppsspp.sh`) und kompiliert die native Engine mit dem NDK. GitHub Actions macht das automatisch (ca. 20–40 Minuten):
+
+Actions → „Android CI“ → Artifact `RetroSx-apk`.
+
+Lokal: JDK 17, Android SDK 36, NDK 29.0.14206865, Gradle 8.9:
 
 ```bash
-gradle :app:assembleDebug
+./scripts/prepare_ppsspp.sh
+gradle :app:assembleNormalRelease
 ```
 
-Debug-APK: `app/build/outputs/apk/debug/app-debug.apk`
+Die Release-APK ist mit dem öffentlichen PPSSPP-Debug-Schlüssel signiert (nur zum Testen). Für eine Veröffentlichung eigenen Schlüssel einrichten.
 
-Ein Release-Build wird bei einem Git-Tag `v*` ausgelöst. Für eine veröffentlichte, signierte APK müssen anschließend sichere Signierdaten in GitHub Actions Secrets eingerichtet werden. Diese Vorlage signiert den Release-Build noch nicht mit einem privaten Release-Key.
+## Lizenz
 
-## PPSSPP-Integration
-
-Upstream: https://github.com/hrydgard/ppsspp
-
-PPSSPP ist GPL-2.0-or-later. Vor Veröffentlichung müssen die Lizenztexte, Copyright-Hinweise und die jeweils erforderlichen korrespondierenden Quelltexte/Änderungen bereitgestellt werden. Nicht einfach den Quellcode kopieren und die Lizenzhinweise entfernen. Die Integration muss die native Android-Frontend-/NDK-/Rendering-/Input-/Lifecycle-Anbindung tatsächlich implementieren; diese Vorlage enthält nur den app-seitigen Adaptervertrag.
-
-PPSSPP benötigt kein PSP-BIOS. PS2-Emulation benötigt üblicherweise ein rechtmäßig beschafftes BIOS, das nicht mit der App ausgeliefert wird.
+RetroSx enthält PPSSPP und steht daher unter **GPL-2.0-or-later** (siehe `LICENSE`). Quelltext: dieses Repository plus https://github.com/hrydgard/ppsspp (Tag v1.20.4). PS2-BIOS wird nicht mitgeliefert; PSP braucht keins. Nutze nur Spiele, die du rechtmäßig besitzt.
 
 ## Repository
 

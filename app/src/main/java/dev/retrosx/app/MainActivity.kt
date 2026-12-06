@@ -1,156 +1,201 @@
 package dev.retrosx.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-private val Bg = Color(0xFF080A10)
-private val Panel = Color(0xFF141925)
-private val Neon = Color(0xFF35F2D0)
-private val Muted = Color(0xFF9AA6B8)
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import dev.retrosx.app.data.AppState
+import dev.retrosx.app.emulator.*
+import dev.retrosx.app.emulator.psp.PpssppModule
+import dev.retrosx.app.emulator.ps2.Ps2Module
+import dev.retrosx.app.ui.*
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { RetroSxApp() }
+        setContent {
+            val state = remember { AppState(applicationContext) }
+            RetroSxTheme(Accents[state.accent.coerceIn(0, Accents.lastIndex)].second) {
+                RetroSxApp(state)
+            }
+        }
     }
 }
 
-@Composable
-private fun RetroSxApp() {
-    var selectedTab by remember { mutableStateOf("Bibliothek") }
-    var showImportInfo by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+private enum class Tab(val label: String) {
+    LIBRARY("Bibliothek"), FAVORITES("Favoriten"), STATS("Statistik"), SETTINGS("Einstellungen")
+}
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = Bg, surface = Panel, primary = Neon,
-            onBackground = Color.White, onSurface = Color.White
+@Composable
+private fun RetroSxApp(state: AppState) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(Tab.LIBRARY) }
+    var selected by remember { mutableStateOf<GameEntry?>(null) }
+    var message by remember { mutableStateOf<Pair<String, ExternalEmulatorModule?>?>(null) }
+    var showImport by remember { mutableStateOf(false) }
+    var importConsole by remember { mutableStateOf(Console.PSP) }
+    var sessionDemo by remember { mutableStateOf(false) }
+
+    val modules: Map<Console, EmulatorModule> = remember {
+        mapOf(Console.PSP to PpssppModule(ctx), Console.PS2 to Ps2Module(ctx))
+    }
+
+    // Spielzeit zählen, wenn man aus einer externen Emulator-App zurückkehrt
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) state.endSession() }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            val n = state.importFiles(uris, importConsole)
+            Toast.makeText(ctx, "$n von ${uris.size} Spielen hinzugefügt", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    if (sessionDemo) {
+        SessionScreen(state, null, null) { sessionDemo = false }
+        return
+    }
+
+    val host = remember {
+        object : EmulatorHost {
+            override fun requestImmersiveMode() {}
+            override fun onEngineMessage(message: String) {
+                Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun play(g: GameEntry) {
+        val m = modules.getValue(g.console)
+        scope.launch {
+            state.beginSession(g.id)
+            when (val r = m.launch(g, host)) {
+                LaunchResult.Started -> {}
+                is LaunchResult.NotReady -> { state.cancelSession(); message = r.reason to (m as? ExternalEmulatorModule) }
+                is LaunchResult.Failed -> { state.cancelSession(); message = r.reason to null }
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = Bg,
+        bottomBar = {
+            NavigationBar(containerColor = Panel) {
+                Tab.values().forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t, onClick = { tab = t },
+                        icon = {
+                            Icon(when (t) {
+                                Tab.LIBRARY -> Icons.Default.Gamepad
+                                Tab.FAVORITES -> Icons.Default.Star
+                                Tab.STATS -> Icons.Default.BarChart
+                                Tab.SETTINGS -> Icons.Default.Settings
+                            }, contentDescription = t.label)
+                        },
+                        label = { Text(t.label, maxLines = 1) }
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (tab == Tab.LIBRARY) FloatingActionButton(
+                onClick = { showImport = true },
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = Bg
+            ) { Icon(Icons.Default.Add, contentDescription = "Spiel hinzufügen") }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                Tab.LIBRARY -> LibraryScreen(state, false, { selected = it }, { showImport = true })
+                Tab.FAVORITES -> LibraryScreen(state, true, { selected = it }, { showImport = true })
+                Tab.STATS -> StatsScreen(state)
+                Tab.SETTINGS -> SettingsScreen(state, modules) { sessionDemo = true }
+            }
+        }
+    }
+
+    if (showImport) {
+        AlertDialog(
+            onDismissRequest = { showImport = false },
+            title = { Text("Spiele importieren") },
+            text = {
+                Column {
+                    Text("Für welche Konsole sind die Dateien?")
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Console.values().forEach { c ->
+                            FilterChip(selected = importConsole == c, onClick = { importConsole = c }, label = { Text(c.label) })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Nutze nur Spiele, die du rechtmäßig besitzt. Ganze Ordner kannst du in den Einstellungen einlesen.", color = Muted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showImport = false; picker.launch(arrayOf("*/*")) }) { Text("Dateien wählen") }
+            },
+            dismissButton = { TextButton(onClick = { showImport = false }) { Text("Abbrechen") } }
         )
-    ) {
-        Scaffold(
-            containerColor = Bg,
-            bottomBar = {
-                NavigationBar(containerColor = Panel) {
-                    listOf("Bibliothek", "Favoriten", "Statistik", "Einstellungen").forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == tab,
-                            onClick = {
-                                selectedTab = tab
-                                if (tab == "Einstellungen") showSettings = true
-                            },
-                            icon = {
-                                Icon(
-                                    when (tab) {
-                                        "Favoriten" -> Icons.Default.Star
-                                        "Einstellungen" -> Icons.Default.Settings
-                                        else -> Icons.Default.Gamepad
-                                    }, contentDescription = tab
-                                )
-                            },
-                            label = { Text(tab) }
-                        )
+    }
+
+    selected?.let { sel ->
+        // aktuelle Version aus der Liste (Favorit/Statistik können sich ändern)
+        val g = state.games.firstOrNull { it.id == sel.id }
+        if (g == null) selected = null else AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(g.title) },
+            text = {
+                Column {
+                    Text("Konsole: ${g.console.label}")
+                    Text("Starts: ${g.playCount}")
+                    Text("Spielzeit: ${formatDuration(g.playTimeMs)}")
+                    Text("Zuletzt gespielt: ${lastPlayedText(g.lastPlayed)}")
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        TextButton(onClick = { state.toggleFavorite(g.id) }) {
+                            Text(if (g.favorite) "Aus Favoriten" else "Zu Favoriten")
+                        }
+                        TextButton(onClick = { state.remove(g.id); selected = null }) { Text("Entfernen") }
                     }
                 }
             },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { showImportInfo = true },
-                    containerColor = Neon,
-                    contentColor = Bg
-                ) { Icon(Icons.Default.Add, contentDescription = "Spiel hinzufügen") }
-            }
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    Spacer(Modifier.height(18.dp))
-                    Text("RETROSX", color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                    Text("Deine Spiele. Dein Hub.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("PSP  •  PS2  •  HOMEBREW", color = Muted, fontSize = 12.sp)
-                }
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.padding(18.dp)) {
-                            Text("DEINE BIBLIOTHEK", color = Neon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(8.dp))
-                            Text("Noch keine Spiele importiert", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Füge eigene Spieldateien hinzu, um hier deine Sammlung aufzubauen.", color = Muted)
-                            Spacer(Modifier.height(12.dp))
-                            OutlinedButton(onClick = { showImportInfo = true }) { Text("Spiel importieren") }
-                        }
-                    }
-                }
-                item { Text("EMULATOR-MODULE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                item { ModuleCard("PSP", "PPSSPP-Integration vorbereitet", "Engine noch nicht eingebunden") }
-                item { ModuleCard("PS2", "PS2-Modul vorbereitet", "Engine-Auswahl und Lizenzprüfung offen") }
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("SCHNELLZUGRIFF", color = Neon, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(8.dp))
-                            Text("Favoriten  •  Zuletzt gespielt  •  Einstellungen", color = Muted)
-                        }
-                    }
-                }
-                item { Spacer(Modifier.height(24.dp)) }
-            }
-        }
-
-        if (showImportInfo) {
-            AlertDialog(
-                onDismissRequest = { showImportInfo = false },
-                title = { Text("Spiele importieren") },
-                text = { Text("Der Dateiauswahldialog und die lokale Spiele-Datenbank sind als nächster Entwicklungsschritt vorgesehen. Verwende nur Spieldateien, die du rechtmäßig nutzen darfst.") },
-                confirmButton = { TextButton(onClick = { showImportInfo = false }) { Text("Verstanden") } }
-            )
-        }
-        if (showSettings) {
-            AlertDialog(
-                onDismissRequest = { showSettings = false },
-                title = { Text("Einstellungen") },
-                text = { Text("Hier kommen später Ordnerverwaltung, BIOS-Prüfung, Sidebar-Design, Leistungsprofile und Anzeigeoptionen hin.") },
-                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Schließen") } }
-            )
-        }
+            confirmButton = { TextButton(onClick = { selected = null; play(g) }) { Text("Spielen") } },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text("Schließen") } }
+        )
     }
-}
 
-@Composable
-private fun ModuleCard(title: String, status: String, detail: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Neon, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(10.dp))
-                Text("IN PLANUNG", color = Muted, fontSize = 10.sp)
-            }
-            Text(status, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = Muted, fontSize = 12.sp)
-        }
+    message?.let { (text, mod) ->
+        AlertDialog(
+            onDismissRequest = { message = null },
+            title = { Text("Spiel kann nicht starten") },
+            text = { Text(text) },
+            confirmButton = {
+                if (mod != null) TextButton(onClick = { runCatching { ctx.startActivity(mod.storeIntent()) }; message = null }) { Text("Installieren") }
+                else TextButton(onClick = { message = null }) { Text("OK") }
+            },
+            dismissButton = { if (mod != null) TextButton(onClick = { message = null }) { Text("Schließen") } }
+        )
     }
 }
