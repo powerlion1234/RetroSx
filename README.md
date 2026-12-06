@@ -10,7 +10,8 @@ Enthalten:
 - Bibliothek (Import, Ordner einlesen, Suche, Filter, Favoriten, Zuletzt gespielt), Statistik, Einstellungen
 - PSP-Spiele starten in der integrierten PPSSPP-Engine (eigene PPSSPP-Oberfläche mit Touch-Steuerung, Einstellungen, Savestates)
 - PS2: noch ohne Engine, startet experimentell in einer installierten PS2-Emulator-App
-- Layout-Demo der RetroSx-Sidebar (noch nicht mit der PPSSPP-Ansicht verbunden)
+- RetroSx-Sidebar über dem laufenden Spiel (Menü, Quick Save/Load, Screenshot, Turbo, Beenden)
+- RetroSx-Neon-Theme für die PPSSPP-Menüs, schärfere Standard-Auflösung (`scripts/patch_ppsspp.py`)
 
 ## Bauen
 

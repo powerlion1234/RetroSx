@@ -19,4 +19,5 @@ cp -r "$A/src/main/res/." "$M/res/"
 cp -r "$A/res/." "$M/res/"
 cp -r "$A/normal/res/." "$M/res/"
 cp -r ppsspp/assets/. "$M/assets/"
-echo "PPSSPP $TAG vorbereitet."
+python3 scripts/patch_ppsspp.py
+echo "PPSSPP $TAG vorbereitet und angepasst."
