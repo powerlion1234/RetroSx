@@ -127,7 +127,7 @@ fun SettingsScreen(
                         Box(
                             Modifier.size(42.dp).clip(CircleShape).background(col)
                                 .border(if (state.accent == i) 3.dp else 0.dp, Color.White, CircleShape)
-                                .clickable { state.setAccent(i) }
+                                .clickable { state.changeAccent(i) }
                         )
                     }
                 }
@@ -140,18 +140,18 @@ fun SettingsScreen(
                 Text("Leistungsprofil", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProfileNames.forEachIndexed { i, n ->
-                        FilterChip(selected = state.profile == i, onClick = { state.setProfile(i) }, label = { Text(n) })
+                        FilterChip(selected = state.profile == i, onClick = { state.changeProfile(i) }, label = { Text(n) })
                     }
                 }
                 Text("Wird an die Engine übergeben, sobald eine eingebettete Engine existiert.", color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Vibration bei Tasten", Modifier.weight(1f))
-                    Switch(checked = state.haptics, onCheckedChange = { state.setHaptics(it) })
+                    Switch(checked = state.haptics, onCheckedChange = { state.changeHaptics(it) })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Transparenz Touch-Controller: ${(state.controlsAlpha * 100).toInt()} %")
-                Slider(value = state.controlsAlpha, onValueChange = { state.setControlsAlpha(it) }, valueRange = 0.2f..1f)
+                Slider(value = state.controlsAlpha, onValueChange = { state.changeControlsAlpha(it) }, valueRange = 0.2f..1f)
                 OutlinedButton(onClick = onOpenSessionDemo) { Text("Spielansicht & Sidebar ansehen") }
             }
         }

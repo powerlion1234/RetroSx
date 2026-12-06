@@ -35,10 +35,10 @@ class AppState(private val ctx: Context) {
     init { load() }
 
     // ---------- Einstellungen ----------
-    fun setAccent(v: Int) { accent = v; prefs.edit().putInt("accent", v).apply() }
-    fun setProfile(v: Int) { profile = v; prefs.edit().putInt("profile", v).apply() }
-    fun setHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
-    fun setControlsAlpha(v: Float) { controlsAlpha = v; prefs.edit().putFloat("alpha", v).apply() }
+    fun changeAccent(v: Int) { accent = v; prefs.edit().putInt("accent", v).apply() }
+    fun changeProfile(v: Int) { profile = v; prefs.edit().putInt("profile", v).apply() }
+    fun changeHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
+    fun changeControlsAlpha(v: Float) { controlsAlpha = v; prefs.edit().putFloat("alpha", v).apply() }
     fun setFolder(kind: String, uri: Uri) {
         persist(uri)
         val s = uri.toString()
